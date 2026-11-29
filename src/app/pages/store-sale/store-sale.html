@@ -132,8 +132,9 @@
         (input)="scanMessage = ''; scanMessageType = ''" />
       <button type="submit"><i class="fa fa-plus" aria-hidden="true"></i> Add to bill</button>
     </form>
-    <span class="scan-message" [class.success]="scanMessageType === 'success'" [class.error]="scanMessageType === 'error'" role="status" aria-live="polite">
-      {{ scanMessage }}
-    </span>
+    <div class="scan-message" [class.success]="scanMessageType === 'success'" [class.error]="scanMessageType === 'error'" role="status" aria-atomic="true">
+      <i *ngIf="scanMessageType === 'success'" class="fa fa-check-circle" aria-hidden="true"></i>
+      <span>{{ scanMessage }}</span>
+    </div>
   </section>
 </main>

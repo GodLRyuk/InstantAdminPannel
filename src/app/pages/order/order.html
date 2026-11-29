@@ -1,5 +1,6 @@
 <div class="wrap">
   <h1 class="page-title">Orders</h1>
+  <p class="packing-notice" role="status" [class.has-notice]="packingNotice">{{ packingNotice }}</p>
 
   <div class="order-notification" *ngIf="notificationVisible">
     {{ notificationMessage }}
@@ -62,10 +63,11 @@
                 Confirm
               </button>
 
-              <button class="btn btn-pack"
-                *ngIf="order.order_status === 'CONFIRMED'"
-                (click)="updateStatus(order, 'PACKED')">
-                Pack
+              <button class="btn btn-pack" type="button"
+                *ngIf="canStartPacking(order)"
+                [disabled]="loading"
+                (click)="openPacking(order)">
+                Verify &amp; pack
               </button>
 
               <button class="btn btn-ship"
@@ -115,11 +117,30 @@
     role="dialog"
     aria-modal="true"
     [attr.aria-label]="'Items for order ' + order.id"
-    (click)="$event.stopPropagation()">
+    (click)="$event.stopPropagation()"
+    (keydown.escape)="closeOrderItems()">
     <header class="order-items-header">
-      <h2>Items in Order #{{ order.id }}</h2>
-      <button class="order-items-close" type="button" aria-label="Close" (click)="closeOrderItems()">×</button>
+      <h2>{{ packingOrder ? 'Pack order' : 'Items in order' }} #{{ order.id }}</h2>
+      <button class="order-items-close" type="button" aria-label="Close" [disabled]="!!packingOrder && loading" (click)="closeOrderItems()">×</button>
     </header>
+
+    <div class="packing-scanner" *ngIf="packingOrder">
+      <p>Scan the product code once for each piece in this order.</p>
+      <p *ngIf="loadingPackingCodes" role="status">Loading product codes…</p>
+      <div *ngIf="packingCodesError" class="packing-error">
+        <p role="alert">{{ packingCodesError }}</p>
+        <button type="button" class="btn" (click)="loadPackingCodes()">Retry</button>
+      </div>
+      <form *ngIf="!loadingPackingCodes && !packingCodesError" (ngSubmit)="scanPackingCode()">
+        <label for="packing-code">Product QR or barcode</label>
+        <div class="packing-scan-row">
+          <input #packingCodeInput id="packing-code" name="packingCode" type="text"
+            autocomplete="off" [(ngModel)]="packingCode" [disabled]="loading" />
+          <button class="btn" type="submit" [disabled]="loading || !packingCode.trim()">Verify scan</button>
+        </div>
+      </form>
+      <p class="packing-feedback" [class.packing-error]="packingFeedbackIsError" role="status" aria-atomic="true">{{ packingFeedback }}</p>
+    </div>
 
     <div class="order-items-list" *ngIf="order.items.length; else noOrderItems">
       <article class="order-item-detail" *ngFor="let item of order.items">
@@ -132,10 +153,23 @@
           <span>Batch: {{ item.batch_no || 'No batch' }}</span>
           <strong>₹{{ item.total_price }}</strong>
         </div>
+        <div class="packing-progress" *ngIf="packingOrder">
+          <span [class.verified]="scannedPieces.get(item.id) === piecesToPack(item)">
+            {{ scannedPieces.get(item.id) ?? 0 }} / {{ piecesToPack(item) }} pieces scanned
+          </span>
+          <span class="packing-error" *ngIf="!loadingPackingCodes && !packingCodesError && !packingCodes.has(item.product)">
+            Product code unavailable
+          </span>
+        </div>
       </article>
     </div>
     <ng-template #noOrderItems>
       <p class="empty">No items found for this order.</p>
     </ng-template>
+    <footer class="packing-actions" *ngIf="packingOrder">
+      <button class="btn btn-pack" type="button" (click)="markPacked()" [disabled]="!packingComplete || loading">
+        {{ loading ? 'Updating…' : 'Mark as packed' }}
+      </button>
+    </footer>
   </section>
 </div>

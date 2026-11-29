@@ -1,7 +1,9 @@
-import { ChangeDetectorRef, Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { interval, Subject, startWith, switchMap, takeUntil } from 'rxjs';
 import { MasterService } from '../../services/auth.service';
-import { OrderModel } from '../../models/order.model';
+import { OrderItem, OrderModel } from '../../models/order.model';
+import { ProductModel } from '../../models/products.model';
+import { ApiErrorService } from '../../services/api-error.service';
 import { getVisiblePageNumbers } from '../../shared/pagination';
 import {
   escapeReceiptText,
@@ -27,6 +29,16 @@ export class OrdersComponent implements OnInit, OnDestroy {
   loading: boolean = false;
   showModal = false;
   selectedOrder: OrderModel | null = null;
+  packingOrder: OrderModel | null = null;
+  packingCode = '';
+  packingFeedback = '';
+  packingFeedbackIsError = false;
+  packingNotice = '';
+  loadingPackingCodes = false;
+  packingCodesError = '';
+  scannedPieces = new Map<number, number>();
+  packingCodes = new Map<number, string>();
+  @ViewChild('packingCodeInput') private packingCodeInput?: ElementRef<HTMLInputElement>;
 
   notificationMessage = '';
   notificationVisible = false;
@@ -46,7 +58,8 @@ export class OrdersComponent implements OnInit, OnDestroy {
 
   constructor(
     private masterService: MasterService,
-    private cdf: ChangeDetectorRef
+    private cdf: ChangeDetectorRef,
+    private apiErrorService: ApiErrorService
   ) {}
 
   ngOnInit(): void {
@@ -157,7 +170,93 @@ export class OrdersComponent implements OnInit, OnDestroy {
   }
 
   closeOrderItems(): void {
+    if (this.packingOrder && this.loading) return;
     this.selectedOrder = null;
+    this.packingOrder = null;
+  }
+
+  canStartPacking(order: OrderModel): boolean {
+    return order.order_status === 'CONFIRMED' && (!order.order_channel || order.order_channel === 'ONLINE');
+  }
+
+  openPacking(order: OrderModel): void {
+    if (!this.canStartPacking(order) || this.loading) return;
+    this.viewOrderItems(order);
+    this.packingOrder = { ...order };
+    this.packingCode = '';
+    this.packingFeedback = '';
+    this.packingFeedbackIsError = false;
+    this.packingNotice = '';
+    this.scannedPieces.clear();
+    this.packingCodes.clear();
+    this.loadPackingCodes();
+  }
+
+  loadPackingCodes(): void {
+    const order = this.packingOrder;
+    if (!order) return;
+    this.loadingPackingCodes = true;
+    this.packingCodesError = '';
+    this.masterService.getAllProducts().pipe(takeUntil(this.destroy$)).subscribe({
+      next: (products: ProductModel[]) => {
+        if (this.packingOrder !== order) return;
+        this.packingCodes.clear();
+        for (const product of products) {
+          const code = product.barcode?.trim();
+          if (code) this.packingCodes.set(product.id, code);
+        }
+        this.loadingPackingCodes = false;
+        this.cdf.detectChanges();
+        this.packingCodeInput?.nativeElement.focus();
+      },
+      error: () => {
+        if (this.packingOrder !== order) return;
+        this.loadingPackingCodes = false;
+        this.packingCodesError = 'Could not load product codes. Try again before scanning.';
+        this.cdf.detectChanges();
+      },
+    });
+  }
+
+  piecesToPack(item: OrderItem): number {
+    return item.total_pieces ?? (item.quantity + (item.free_qty ?? 0));
+  }
+
+  get packingComplete(): boolean {
+    const items = this.packingOrder?.items ?? [];
+    return items.length > 0 && items.every(item =>
+      this.piecesToPack(item) > 0 && this.scannedPieces.get(item.id) === this.piecesToPack(item)
+    );
+  }
+
+  scanPackingCode(): void {
+    const order = this.packingOrder;
+    if (!order || this.loading || this.loadingPackingCodes || this.packingCodesError) return;
+    const code = this.packingCode.trim();
+    this.packingCode = '';
+    this.packingCodeInput?.nativeElement.focus();
+    if (!code) return;
+
+    const matchingItems = order.items.filter(item => this.packingCodes.get(item.product) === code);
+    const item = matchingItems.find(line => (this.scannedPieces.get(line.id) ?? 0) < this.piecesToPack(line));
+    if (!item) {
+      this.packingFeedbackIsError = true;
+      this.packingFeedback = matchingItems.length
+        ? `All required pieces of ${matchingItems[0].product_name} are already scanned.`
+        : `This code does not match a product in order #${order.id}.`;
+      return;
+    }
+
+    const scanned = (this.scannedPieces.get(item.id) ?? 0) + 1;
+    this.scannedPieces.set(item.id, scanned);
+    this.packingFeedbackIsError = false;
+    this.packingFeedback = this.packingComplete
+      ? 'All pieces verified. You can now mark the order as packed.'
+      : `${item.product_name} scanned · ${scanned} of ${this.piecesToPack(item)} pieces.`;
+  }
+
+  markPacked(): void {
+    if (this.packingOrder) this.updateStatus(this.packingOrder, 'PACKED');
   }
 
   printReceipt(order: OrderModel): void {
@@ -221,19 +320,41 @@ export class OrdersComponent implements OnInit, OnDestroy {
   // =========================
 
   updateStatus(order: OrderModel, newStatus: string) {
+    if (this.loading) return;
+    if (newStatus === 'PACKED') {
+      if (this.packingOrder?.id !== order.id || !this.packingComplete) return;
+      const latest = this.orders.find(entry => entry.id === order.id);
+      if (!latest || !this.canStartPacking(latest) || latest.items.length !== order.items.length ||
+          !order.items.every(item => latest.items.some(line => line.id === item.id &&
+            line.product === item.product && this.piecesToPack(line) === this.piecesToPack(item)))) {
+        this.packingFeedbackIsError = true;
+        this.packingFeedback = 'This order changed. Close the checklist and reopen it from the order list.';
+        return;
+      }
+    }
     this.masterService.stopOrderNotification();
     this.highlightedOrderIds.delete(order.id);
     this.cdf.detectChanges();
     this.loading = true;
 
-    this.masterService.updateOrderStatus(order.id, { status: newStatus }).subscribe({
+    this.masterService.updateOrderStatus(order.id, { status: newStatus }).pipe(takeUntil(this.destroy$)).subscribe({
       next: () => {
         this.loading = false;
+        if (newStatus === 'PACKED') {
+          this.packingNotice = `Order #${order.id} marked as packed.`;
+          this.closeOrderItems();
+        }
         this.loadOrders();
+        this.cdf.detectChanges();
       },
       error: err => {
         console.error(err);
         this.loading = false;
+        if (newStatus === 'PACKED') {
+          this.packingFeedbackIsError = true;
+          this.packingFeedback = this.apiErrorService.getMessage(err);
+        }
+        this.cdf.detectChanges();
       }
     });
   }
