@@ -6,6 +6,8 @@ export interface OrderItem {
   subcategory_id?: number;
   subcategory_name?: string | null;
   quantity: number;
+  free_qty?: number;
+  total_pieces?: number;
   price: number;
   total_price: number;
   batch_no: string;
@@ -28,6 +30,7 @@ export interface OrderModel {
   payment_mode?: string;
   payment_status: string;
   order_status: string;
+  order_channel?: string;
   created_at: string;
   items: OrderItem[];
 }

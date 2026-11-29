@@ -563,6 +563,7 @@
   z-index: 3;
   bottom: 12px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   margin-top: 18px;
@@ -634,19 +635,38 @@
 }
 
 .scan-message {
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.scan-message:not(.success):not(.error) {
   position: absolute;
-  right: 16px;
-  bottom: -21px;
-  color: #64748b;
-  font-size: 11px;
+}
+
+.scan-message.success,
+.scan-message.error {
+  padding: 8px 12px;
+  border: 1px solid;
+  border-radius: 7px;
 }
 
 .scan-message.success {
-  color: #16834a;
+  color: #176b42;
+  background: #edf9f1;
+  border-color: #c8ecd5;
+}
+
+.scan-message .fa {
+  margin-inline-end: 6px;
 }
 
 .scan-message.error {
-  color: #c43b3b;
+  color: #a93636;
+  background: #fff1f1;
+  border-color: #f2d0d0;
 }
 
 .visually-hidden {
@@ -668,10 +688,6 @@
 
   .bill-panel {
     order: 2;
-  }
-
-  .scanner-dock {
-    flex-wrap: wrap;
   }
 
   .scanner-form {
