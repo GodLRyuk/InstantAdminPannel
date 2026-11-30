@@ -16,7 +16,7 @@ describe('StoreSale', () => {
           provide: MasterService,
           useValue: {
             getAllProducts: () => of([
-              { id: 7, name: 'Whole Milk', barcode: '890100100001', price: '32', stock: 10 },
+              { id: 7, name: 'Whole Milk', barcode: '890100100001', price: '32', selling_price: '29.50', stock: 10 },
               { id: 8, name: 'Bread', barcode: '890100100002', price: '20', stock: 4 },
               { id: 9, name: 'Eggs', price: '25', stock: 5 },
             ]),
@@ -40,11 +40,15 @@ describe('StoreSale', () => {
     expect(component.billItems).toHaveLength(1);
     const item = component.billItems[0];
     expect(item.name).toBe('Whole Milk');
-    expect(component.subtotal).toBe(32);
+    expect(component.products[0].price).toBe(29.50);
+    expect(item.price).toBe(29.50);
+    expect(component.subtotal).toBe(29.50);
     expect(component.scanMessageType).toBe('success');
 
     component.changeQuantity(item, 3);
     expect(item.quantity).toBe(2);
+    expect(component.subtotal).toBe(59);
+    expect(component.total).toBe(59);
     expect(component.isAtStockLimit(component.products[0])).toBe(true);
     expect(component.addProduct(component.products[0])).toBe(false);
 

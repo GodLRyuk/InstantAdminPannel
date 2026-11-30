@@ -74,7 +74,7 @@ export class StoreSale implements OnInit {
       image: product.image || null,
       category: category && category !== 'null' ? category : 'Product',
       barcode: String(product.barcode ?? ''),
-      price: Number(product.price) || 0,
+      price: Number(product.selling_price ?? product.price) || 0,
       availableStock: Number.isFinite(availableStock) ? Math.max(0, availableStock) : 0,
     };
   }
