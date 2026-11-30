@@ -1,6 +1,7 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ProductModel } from '../../models/products.model';
 import { StockModel } from '../../models/stock.model';
 import { MasterService } from '../../services/auth.service';
 import { getVisiblePageNumbers } from '../../shared/pagination';
@@ -18,7 +19,7 @@ export class Stock implements OnInit {
   filteredStocks: StockModel[] = [];
   pagedStocks: StockModel[] = [];
 
-  products: { id: number; name: string }[] = [];
+  products: Pick<ProductModel, 'id' | 'name' | 'barcode' | 'image' | 'image_url'>[] = [];
   productSearchTerm = '';
   productDropdownOpen = false;
   showModal = false;
@@ -47,8 +48,8 @@ export class Stock implements OnInit {
 
   loadProducts() {
     this.masterService.getAllProducts().subscribe({
-      next: (data: any) => {
-        this.products = data;
+      next: (data: ProductModel[] | { results: ProductModel[] }) => {
+        this.products = Array.isArray(data) ? data : data.results;
         this.cdf.detectChanges();
       },
       error: err => console.error('Error loading products', err)
@@ -139,7 +140,10 @@ export class Stock implements OnInit {
 
   get filteredProducts() {
     const term = this.productSearchTerm.trim().toLowerCase();
-    return this.products.filter(product => product.name.toLowerCase().includes(term));
+    return this.products.filter(product =>
+      product.name.toLowerCase().includes(term) ||
+      String(product.barcode ?? '').toLowerCase().includes(term)
+    );
   }
 
   get selectedProductName(): string {

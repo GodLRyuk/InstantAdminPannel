@@ -2,6 +2,7 @@ export interface ProductModel {
   id: number;
   name: string;
   price: string; // keep string if coming as "80.00"
+  selling_price?: string | number | null;
   discount_percent: string;
   is_combo?: boolean;
   combo_buy_qty?: number | null;
@@ -10,6 +11,7 @@ export interface ProductModel {
   combo_repeat?: boolean;
   description: string;
   image: string | null;
+  image_url?: string | null;
   is_active: boolean;
   created_at: string;
   category: number;

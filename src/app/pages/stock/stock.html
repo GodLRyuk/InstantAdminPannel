@@ -110,12 +110,23 @@
               @if (productDropdownOpen) {
                 <div class="product-dropdown-panel">
                   <input type="search" [(ngModel)]="productSearchTerm" name="productSearch"
-                    placeholder="Search products..." aria-label="Search products" />
+                    placeholder="Search by name or barcode" aria-label="Search products by name or barcode" />
                   <div class="product-options" role="group" aria-label="Products">
                     @for (product of filteredProducts; track product.id) {
                       <button type="button" [attr.aria-pressed]="stockData.product === product.id"
                         (click)="selectProduct(product.id); productTrigger.focus()">
-                        {{ product.name }}
+                        <span class="product-thumbnail" aria-hidden="true">
+                          <i class="fa fa-cube"></i>
+                          @if (product.image_url || product.image; as image) {
+                            <img #thumbnail [src]="image" alt="" loading="lazy" (error)="thumbnail.hidden = true" />
+                          }
+                        </span>
+                        <span class="product-option-details">
+                          {{ product.name }}
+                          @if (product.barcode) {
+                            <small>{{ product.barcode }}</small>
+                          }
+                        </span>
                       </button>
                     } @empty {
                       <span role="status">No products found</span>
