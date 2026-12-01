@@ -1,5 +1,7 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subject, catchError, map, of, switchMap, timer } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { MasterService } from '../../services/auth.service';
@@ -23,15 +25,45 @@ export class StoreOrders implements OnInit {
   orders: OrderModel[] = [];
   selectedOrder: OrderModel | null = null;
   readonly productImages = new Map<number, string>();
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly orderRequests = new Subject<{ page: number; delay: number }>();
   searchTerm = '';
+  page = 1;
+  totalOrders = 0;
+  hasPrevious = false;
+  hasNext = false;
   loading = false;
   errorMessage = '';
 
   constructor(private readonly masterService: MasterService, private readonly cdf: ChangeDetectorRef) {}
 
   ngOnInit(): void {
+    this.orderRequests.pipe(
+      switchMap(({ page, delay }) => {
+        const search = this.searchTerm.trim();
+        return timer(delay).pipe(
+          switchMap(() => this.masterService.getStoreSales(page, search)),
+          map(response => ({ page, response })),
+          catchError(() => of({ page, response: null })),
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(({ page, response }) => {
+      this.loading = false;
+      if (response) {
+        this.page = page;
+        this.orders = response.results;
+        this.totalOrders = response.count;
+        this.hasPrevious = Boolean(response.previous);
+        this.hasNext = Boolean(response.next);
+      } else {
+        this.errorMessage = 'Could not load store orders. Please try again.';
+      }
+      this.cdf.markForCheck();
+    });
+
     this.loadOrders();
-    this.masterService.getAllProducts().subscribe({
+    this.masterService.getAllProducts().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: response => {
         const products: ProductModel[] = Array.isArray(response) ? response : response?.results ?? [];
         for (const product of products) {
@@ -43,34 +75,16 @@ export class StoreOrders implements OnInit {
     });
   }
 
-  loadOrders(): void {
+  loadOrders(page = 1, delay = 0): void {
     this.loading = true;
     this.errorMessage = '';
-    this.masterService.getStoreSales().subscribe({
-      next: response => {
-        this.orders = Array.isArray(response) ? response : response.results ?? [];
-        this.loading = false;
-        this.cdf.detectChanges();
-      },
-      error: () => {
-        this.orders = [];
-        this.loading = false;
-        this.errorMessage = 'Could not load store orders. Please try again.';
-        this.cdf.detectChanges();
-      },
-    });
+    this.selectedOrder = null;
+    this.orderRequests.next({ page, delay });
   }
 
-  get filteredOrders(): OrderModel[] {
-    const query = this.searchTerm.trim().toLowerCase();
-    if (!query) return this.orders;
-
-    return this.orders.filter(order => {
-      const itemNames = (order.items ?? []).map(item => item.product_name).join(' ');
-      return `${order.id} ${order.customer_name ?? ''} ${order.customer_phone ?? ''} ${itemNames}`
-        .toLowerCase()
-        .includes(query);
-    });
+  searchOrders(search: string): void {
+    this.searchTerm = search;
+    this.loadOrders(1, 250);
   }
 
   totalItems(order: OrderModel): number {

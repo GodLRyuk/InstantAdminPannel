@@ -36,6 +36,13 @@ import {
   AnalyticsTopProducts,
 } from '../models/analytics.model';
 
+export interface StoreSalesPage {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: OrderModel[];
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -371,10 +378,10 @@ export class MasterService {
     );
   }
 
-  getStoreSales(): Observable<OrderModel[] | { results: OrderModel[] }> {
-    return this.http.get<OrderModel[] | { results: OrderModel[] }>(
-      `${this.apiUrl}/store/sales/`,
-    );
+  getStoreSales(page: number, search: string): Observable<StoreSalesPage> {
+    let params = new HttpParams().set('page', page);
+    if (search) params = params.set('search', search);
+    return this.http.get<StoreSalesPage>(`${this.apiUrl}/store/sales/`, { params });
   }
 
   updateOrderStatus(id: number, data: { status: string }): Observable<any> {
