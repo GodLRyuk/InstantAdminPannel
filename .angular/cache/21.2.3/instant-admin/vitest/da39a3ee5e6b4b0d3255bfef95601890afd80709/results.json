@@ -1,1 +1,1 @@
-{"version":"4.0.18","results":[["instant-admin:src/app/pages/stock/stock.spec.ts",{"duration":68.98170899999991,"failed":false}]]}
+{"version":"4.0.18","results":[["instant-admin:src/app/pages/stock/stock.spec.ts",{"duration":68.98170899999991,"failed":false}],["instant-admin:src/app/restaurants/restaurant-payments.spec.ts",{"duration":114.50424999999996,"failed":false}],["instant-admin:src/app/restaurants/restaurant-vendors.spec.ts",{"duration":110.05175000000008,"failed":false}]]}
