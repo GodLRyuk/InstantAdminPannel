@@ -46,6 +46,9 @@ export class Users implements OnInit {
   readonly addFormOpen = signal(false);
   readonly deleteError = signal('');
   readonly deletingUserId = signal<number | null>(null);
+  readonly userToDelete = signal<AdminUser | null>(null);
+  readonly deletePassword = this.formBuilder.nonNullable.control('', Validators.required);
+  readonly deletePasswordError = signal('');
 
   ngOnInit(): void {
     this.loadUsers();
@@ -131,14 +134,27 @@ export class Users implements OnInit {
     this.loadUsers();
   }
 
-  deleteUser(user: AdminUser): void {
-    if (!this.canDeleteUsers || this.deletingUserId() !== null) return;
+  openDeleteDialog(user: AdminUser, dialog: HTMLDialogElement): void {
+    if (!this.canDeleteUsers || this.deletingUserId() !== null || dialog.open) return;
 
-    const name = this.displayName(user);
-    if (!window.confirm(`Delete ${name}? This action cannot be undone.`)) return;
+    this.userToDelete.set(user);
+    this.deletePassword.reset();
+    this.deletePasswordError.set('');
+    dialog.showModal();
+  }
+
+  deleteUser(dialog: HTMLDialogElement): void {
+    const user = this.userToDelete();
+    if (!this.canDeleteUsers || !dialog.open || !user || this.deletingUserId() !== null) return;
+
+    if (this.deletePassword.value !== 'Admin@Delete') {
+      this.deletePasswordError.set('Incorrect password. Please try again.');
+      return;
+    }
 
     this.deletingUserId.set(user.id);
     this.deleteError.set('');
+    dialog.close();
     this.masterService.deleteUser(user.id).subscribe({
       next: () => {
         this.users.update((users) => users.filter((item) => item.id !== user.id));
@@ -154,6 +170,12 @@ export class Users implements OnInit {
         this.deletingUserId.set(null);
       },
     });
+  }
+
+  resetDeleteDialog(): void {
+    this.userToDelete.set(null);
+    this.deletePassword.reset();
+    this.deletePasswordError.set('');
   }
 
   onRoleChange(event: Event): void {

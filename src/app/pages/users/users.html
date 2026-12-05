@@ -117,7 +117,7 @@
                     class="delete-button"
                     type="button"
                     [disabled]="deletingUserId() !== null"
-                    (click)="deleteUser(user)"
+                    (click)="openDeleteDialog(user, deleteDialog)"
                     [attr.aria-label]="'Delete ' + displayName(user)"
                   >
                     {{ deletingUserId() === user.id ? 'Deleting...' : 'Delete' }}
@@ -134,4 +134,40 @@
       </table>
     </div>
   }
+  <dialog
+    #deleteDialog
+    class="delete-dialog"
+    aria-labelledby="delete-user-title"
+    aria-describedby="delete-user-description"
+    (close)="resetDeleteDialog()"
+  >
+    <form (ngSubmit)="deleteUser(deleteDialog)">
+      <h2 id="delete-user-title">Delete user</h2>
+      <p id="delete-user-description">
+        @if (userToDelete(); as user) {
+          Enter the deletion password to delete {{ displayName(user) }}. This action cannot be undone.
+        }
+      </p>
+      <label class="delete-password">
+        Deletion password
+        <input
+          type="password"
+          [formControl]="deletePassword"
+          autocomplete="off"
+          [attr.aria-invalid]="deletePasswordError() ? 'true' : null"
+          [attr.aria-describedby]="deletePasswordError() ? 'delete-password-error' : null"
+          autofocus
+        />
+      </label>
+      @if (deletePasswordError()) {
+        <p id="delete-password-error" class="error" role="alert">{{ deletePasswordError() }}</p>
+      }
+      <div class="form-actions delete-dialog-actions">
+        <button type="button" class="cancel-button" (click)="deleteDialog.close()">Cancel</button>
+        <button type="submit" class="delete-button" [disabled]="deletePassword.invalid">
+          Delete user
+        </button>
+      </div>
+    </form>
+  </dialog>
 </section>
