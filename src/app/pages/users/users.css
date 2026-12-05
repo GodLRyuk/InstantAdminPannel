@@ -63,6 +63,7 @@ select {
 }
 
 .form-grid input,
+.delete-password input,
 .form-grid select {
   box-sizing: border-box;
   width: 100%;
@@ -107,6 +108,42 @@ select {
 .delete-button:disabled {
   cursor: not-allowed;
   opacity: 0.65;
+}
+
+.delete-dialog {
+  margin: auto;
+  width: min(26rem, calc(100% - 2rem));
+  padding: 1.25rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  background: #fff;
+}
+
+.delete-dialog::backdrop {
+  background: rgb(15 23 42 / 45%);
+}
+
+.delete-dialog h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.delete-password {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.delete-dialog-actions {
+  gap: 0.5rem;
+}
+
+.cancel-button {
+  padding: 0.45rem 0.7rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.4rem;
+  background: #fff;
+  color: #334155;
+  cursor: pointer;
 }
 
 .table-wrap {
