@@ -78,7 +78,8 @@
               "buildTarget": "instant-admin:build:production"
             },
             "development": {
-              "buildTarget": "instant-admin:build:development"
+              "buildTarget": "instant-admin:build:development",
+              "proxyConfig": "proxy.conf.json"
             }
           },
           "defaultConfiguration": "development"
