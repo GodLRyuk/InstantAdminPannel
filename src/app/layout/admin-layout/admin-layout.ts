@@ -100,7 +100,7 @@ export class AdminLayoutComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const apiUrl = new URL(environment.apiUrl);
+    const apiUrl = new URL(environment.apiUrl, window.location.origin);
     const socketProtocol = apiUrl.protocol === 'https:' ? 'wss:' : 'ws:';
     const socketUrl = new URL(
       `/ws/restaurant-owner/${encodeURIComponent(ownerId)}/`,
