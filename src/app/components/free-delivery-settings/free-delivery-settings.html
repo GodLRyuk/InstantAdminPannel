@@ -1,0 +1,35 @@
+@if (loading()) {
+  <p role="status">Loading free delivery settings…</p>
+}
+@if (error()) {
+  <p role="alert" class="error">{{ error() }}</p>
+}
+@if (!loading() && !loaded()) {
+  <button type="button" class="save-btn" (click)="load()">Retry</button>
+}
+@if (loaded()) {
+  <form [formGroup]="form" (ngSubmit)="save()">
+    <label class="toggle">
+      <input type="checkbox" role="switch" formControlName="enabled" />
+      Free delivery
+    </label>
+    @if (form.controls.enabled.value) {
+      <label class="field">
+        Minimum cart subtotal (₹)
+        <input type="text" inputmode="decimal" formControlName="threshold" aria-required="true"
+          [attr.aria-invalid]="form.invalid && form.controls.threshold.touched ? true : null"
+          [attr.aria-describedby]="form.invalid && form.controls.threshold.touched ? 'free-delivery-hint free-delivery-error' : 'free-delivery-hint'" />
+      </label>
+      <p id="free-delivery-hint">Free delivery applies when the cart subtotal meets or exceeds this amount.</p>
+      @if (form.invalid && form.controls.threshold.touched) {
+        <p id="free-delivery-error" class="error">Enter a positive amount with up to two decimal places.</p>
+      }
+    }
+    <button type="submit" class="save-btn" [disabled]="saving() || form.pristine || form.invalid">
+      {{ saving() ? 'Saving…' : 'Save free delivery' }}
+    </button>
+    @if (saved() && form.pristine) {
+      <p role="status">Free delivery settings saved.</p>
+    }
+  </form>
+}

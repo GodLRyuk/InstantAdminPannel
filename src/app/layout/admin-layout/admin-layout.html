@@ -26,6 +26,7 @@
     <li routerLink="/dashboard">Dashboard</li>
     <li routerLink="/users">Users</li>
     <li routerLink="/restaurants">Restaurants</li>
+    <li routerLink="/restaurants/delivery-settings">Restaurant Delivery Settings</li>
     @if (isPaymentStaff()) {
       <li class="payments-menu">
         <button type="button" class="submenu-label payments-toggle" [class.open]="paymentsOpen"
@@ -66,6 +67,7 @@
     <li routerLink="/settlements">Settlements</li>
     <li routerLink="/expenses">Store Expense</li>
     <li routerLink="/store-timing">Store Timing</li>
+    <li routerLink="/delivery-settings" routerLinkActive="active">Delivery Settings</li>
     <li routerLink="/stock-adjustments">Stock Adjustments</li>
   }
 </ul>
