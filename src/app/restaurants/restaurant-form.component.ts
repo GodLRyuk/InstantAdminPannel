@@ -109,6 +109,11 @@ import { MasterService } from '../services/auth.service';
 
       <div class="card">
         <h2>Timing and delivery</h2>
+        @if (id && !isRestaurantOwner) {
+          <a class="btn ghost" routerLink="/restaurants/delivery-settings" [queryParams]="{ restaurant: id }">
+            Free delivery settings
+          </a>
+        }
         <div class="grid">
           <label class="f">Opens at
             <input type="time" formControlName="opens_at" />

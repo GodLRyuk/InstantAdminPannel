@@ -87,7 +87,7 @@ export class AuthInterceptor implements HttpInterceptor {
           const newAccessToken = res.access;
 
           // ✅ Save new token
-          localStorage.setItem('access', newAccessToken);
+          localStorage.setItem('token', newAccessToken);
 
           this.refreshTokenSubject.next(newAccessToken);
 

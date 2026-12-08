@@ -88,6 +88,11 @@ const routes: Routes = [
       { path: 'settlements', component: Settlements },
       { path: 'expenses', component: Expense },
       { path: 'store-timing', component: StoreTiming },
+      {
+        path: 'delivery-settings',
+        loadComponent: () =>
+          import('./pages/delivery-settings/delivery-settings').then(module => module.DeliverySettings),
+      },
       { path: 'stock-adjustments', component: StockAdjustmentComponent },
       {
         path: 'restaurants',

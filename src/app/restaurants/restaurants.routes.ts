@@ -9,6 +9,10 @@ import { RestaurantMenuItemsComponent } from './restaurant-menu-items.component'
 // Mounted at /restaurants in app.routes.ts. Keep 'new' and 'orders' above ':id'.
 export const RESTAURANT_ROUTES: Routes = [
   { path: '', component: RestaurantsListComponent },
+  {
+    path: 'delivery-settings',
+    loadComponent: () => import('./restaurant-delivery-settings.component').then(m => m.RestaurantDeliverySettings),
+  },
   { path: 'new', component: RestaurantFormComponent },
   { path: 'orders', component: RestaurantOrdersComponent },
   { path: 'menu-items', component: RestaurantMenuItemsComponent },
