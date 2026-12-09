@@ -52,6 +52,7 @@ export class Stock implements OnInit {
       next: (data: ProductModel[] | { results: ProductModel[] }) => {
         this.products = Array.isArray(data) ? data : data.results;
         this.productsById = new Map(this.products.map(product => [product.id, product]));
+        this.applyFilter();
         this.cdf.detectChanges();
       },
       error: err => console.error('Error loading products', err)
@@ -105,7 +106,8 @@ export class Stock implements OnInit {
     this.filteredStocks = term
       ? this.stocks.filter(s =>
           (s.batch_no || '').toLowerCase().includes(term) ||
-          (s.product_name || '').toLowerCase().includes(term)
+          (s.product_name || '').toLowerCase().includes(term) ||
+          String(this.productsById.get(s.product)?.barcode ?? '').toLowerCase().includes(term)
         )
       : this.stocks;
 

@@ -2,7 +2,12 @@
 
   <div class="page-header">
     <h2>Product</h2>
-    <button class="add-btn" (click)="openAddModal()">+ Add Product</button>
+    <div class="product-header-actions">
+      <button type="button" class="add-btn" (click)="openAddModal()">+ Add Product</button>
+      <button type="button" class="add-btn" (click)="openGeneratedBarcodes(barcodeDialog)">
+        Generated barcodes
+      </button>
+    </div>
   </div>
 
   <div class="search-box">
@@ -75,6 +80,53 @@
       <button (click)="goToPage(currentPage + 1)" [disabled]="currentPage === totalPages">Next</button>
     </div>
   </div>
+
+  <dialog #barcodeDialog class="generated-barcode-dialog" aria-labelledby="generated-barcode-title">
+    <header class="generated-barcode-header">
+      <h3 id="generated-barcode-title">Generated barcodes</h3>
+      <form method="dialog">
+        <button type="submit" class="cancel-btn">Close</button>
+      </form>
+    </header>
+    @if (barcodeLabelError) {
+      <p class="barcode-generation-error" role="alert">{{ barcodeLabelError }}</p>
+    }
+    @if (barcodeDialog.open) {
+      @let generatedProducts = generatedBarcodeProducts;
+      @if (generatedProducts.length) {
+        <button type="button" class="barcode-generate-btn" (click)="downloadAllBarcodesPdf()">
+          Download all as PDF
+        </button>
+      }
+      <ul class="generated-barcode-list">
+        @for (product of generatedProducts; track product.id) {
+          @let bars = getBarcodeBars(product.barcode);
+          <li>
+            <div class="generated-barcode-image">
+              @if (bars.length) {
+                <svg [attr.viewBox]="'-11 0 ' + (bars.length + 22) + ' 42'"
+                  role="img" [attr.aria-label]="'Barcode ' + product.barcode" shape-rendering="crispEdges">
+                  @for (isBar of bars; track $index) {
+                    @if (isBar) {
+                      <rect [attr.x]="$index" y="1" width="1" height="40" fill="#111827" />
+                    }
+                  }
+                </svg>
+              }
+              <span>{{ product.barcode }}</span>
+            </div>
+            <strong>{{ product.name }}</strong>
+            @if (bars.length) {
+              <button type="button" class="barcode-generate-btn" (click)="downloadBarcodePdf(product)"
+                [attr.aria-label]="'Download barcode PDF for ' + product.name">Download PDF</button>
+            }
+          </li>
+        } @empty {
+          <li class="generated-barcode-empty">No saved products with system-generated barcodes.</li>
+        }
+      </ul>
+    }
+  </dialog>
 
   <!-- Modal -->
   <div class="modal-overlay" *ngIf="showModal">
@@ -231,7 +283,7 @@
               {{ barcodeGenerationError }}
             </span>
             <div class="barcode-preview" *ngIf="product.barcode && barcodeBars.length" aria-label="Barcode preview">
-              <svg [attr.viewBox]="'0 0 ' + barcodeBars.length + ' 72'" role="img" [attr.aria-label]="'Barcode ' + product.barcode">
+              <svg [attr.viewBox]="'-11 0 ' + (barcodeBars.length + 22) + ' 72'" role="img" [attr.aria-label]="'Barcode ' + product.barcode">
                 <rect *ngFor="let isBar of barcodeBars; let index = index" [attr.x]="index" y="4" width="1" height="52" [attr.fill]="isBar ? '#111827' : 'transparent'"></rect>
               </svg>
               <strong>{{ product.barcode }}</strong>

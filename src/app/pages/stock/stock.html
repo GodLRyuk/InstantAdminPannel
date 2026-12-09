@@ -10,7 +10,8 @@
   <div class="search-box">
     <input
       type="text"
-      placeholder="Search batch..."
+      placeholder="Search by batch, product, or barcode"
+      aria-label="Search stock by batch, product, or barcode"
       [(ngModel)]="searchTerm"
       (ngModelChange)="onSearch()" />
   </div>

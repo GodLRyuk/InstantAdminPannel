@@ -3,6 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ApiErrorService } from '../../services/api-error.service';
 import { ProductModel } from '../../models/products.model';
 import { MasterService } from '../../services/auth.service';
+import { downloadBarcodeLabel, downloadBarcodeList } from '../../shared/barcode-label';
 import { getVisiblePageNumbers } from '../../shared/pagination';
 
 const comboFields = ['is_combo', 'combo_buy_qty', 'combo_free_qty', 'combo_price', 'combo_repeat'] as const;
@@ -65,6 +66,7 @@ export class Products implements OnInit {
   });
   generatingBarcode = false;
   barcodeGenerationError = '';
+  barcodeLabelError = '';
   private barcodeGenerationRequest = 0;
   private generatedDraftBarcode = '';
   private readonly generatedBarcodes = new Map<number, string>();
@@ -554,6 +556,42 @@ export class Products implements OnInit {
         this.cdf.detectChanges();
       }
     });
+  }
+
+  get generatedBarcodeProducts(): ProductModel[] {
+    return this.products.filter(product => this.isSystemGeneratedBarcode(product));
+  }
+
+  openGeneratedBarcodes(dialog: HTMLDialogElement): void {
+    this.barcodeLabelError = '';
+    dialog.showModal();
+  }
+
+  downloadAllBarcodesPdf(): void {
+    this.barcodeLabelError = '';
+    try {
+      downloadBarcodeList(this.generatedBarcodeProducts.map(product => ({
+        name: product.name,
+        barcode: product.barcode?.trim() ?? '',
+        bars: this.getBarcodeBars(product.barcode),
+      })));
+    } catch {
+      this.barcodeLabelError = 'Unable to download the barcode PDF. Please try again.';
+    }
+  }
+
+  downloadBarcodePdf(product: ProductModel): void {
+    const barcode = product.barcode?.trim();
+    if (!barcode || !this.isSystemGeneratedBarcode(product)) return;
+    const bars = this.getBarcodeBars(barcode);
+    if (!bars.length) return;
+
+    this.barcodeLabelError = '';
+    try {
+      downloadBarcodeLabel(product.name, barcode, bars);
+    } catch {
+      this.barcodeLabelError = 'Unable to download the barcode PDF. Please try again.';
+    }
   }
 
   get barcodeBars(): boolean[] {
