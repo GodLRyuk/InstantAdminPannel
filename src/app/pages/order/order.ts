@@ -259,6 +259,31 @@ export class OrdersComponent implements OnInit, OnDestroy {
     if (this.packingOrder) this.updateStatus(this.packingOrder, 'PACKED');
   }
 
+  deliveryDetails(order: OrderModel): { name: string; address: string } {
+    const address = order.delivery_address;
+    if (!address || typeof address === 'string') {
+      return { name: order.customer_name?.trim() || '', address: address?.trim() || '' };
+    }
+
+    const name = [address['name'], address['full_name'], address['recipient_name'], order.customer_name]
+      .find(value => typeof value === 'string' && value.trim());
+    const parts = [
+      address['house_number'] ?? address['house_no'] ?? address['flat_no'],
+      address['address_line'] ?? address['address_line1'] ?? address['address_line_1'] ?? address['address'],
+      address['address_line2'] ?? address['address_line_2'],
+      address['street'],
+      address['area'] ?? address['locality'],
+      address['landmark'],
+      address['city'],
+      address['state'],
+      address['pincode'] ?? address['postal_code'] ?? address['zip_code'],
+    ].filter(value => typeof value === 'string' || typeof value === 'number')
+      .map(value => String(value).trim())
+      .filter(Boolean);
+
+    return { name: typeof name === 'string' ? name.trim() : '', address: parts.join(', ') };
+  }
+
   printReceipt(order: OrderModel): void {
     const items = order.items.map(item => `
       <div class="item">
@@ -276,10 +301,11 @@ export class OrdersComponent implements OnInit, OnDestroy {
     const coupon = order.coupon_code
       ? `<p>Coupon: ${escapeReceiptText(order.coupon_code)}</p>`
       : '';
+    const delivery = this.deliveryDetails(order);
     const customerDetails = [
-      order.customer_name ? `<p>Customer: ${escapeReceiptText(order.customer_name)}</p>` : '',
+      delivery.name ? `<p>Customer: ${escapeReceiptText(delivery.name)}</p>` : '',
       order.customer_phone ? `<p>Phone: ${escapeReceiptText(order.customer_phone)}</p>` : '',
-      order.delivery_address ? `<p>Deliver to: ${escapeReceiptText(order.delivery_address)}</p>` : '',
+      delivery.address ? `<p>Deliver to: ${escapeReceiptText(delivery.address)}</p>` : '',
     ].join('');
     const additionalCharges = [
       order.delivery_fee !== undefined

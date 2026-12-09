@@ -151,9 +151,9 @@ export class MasterService {
     return this.http.post<unknown>(`${this.apiUrl}/orders/store/create/`, data);
   }
 
-  getUsers(role?: UserRole): Observable<AdminUser[] | { results: AdminUser[] }> {
+  getUsers(role?: UserRole): Observable<AdminUser[] | { results: AdminUser[]; count?: number }> {
     const params = role ? new HttpParams().set('role', role) : new HttpParams();
-    return this.http.get<AdminUser[] | { results: AdminUser[] }>(
+    return this.http.get<AdminUser[] | { results: AdminUser[]; count?: number }>(
       `${this.apiUrl}/accounts/users/`,
       { params }
     );

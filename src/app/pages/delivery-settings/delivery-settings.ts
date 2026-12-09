@@ -6,12 +6,6 @@ import { environment } from '../../../environments/environment';
 import { FreeDeliverySettings } from '../../components/free-delivery-settings/free-delivery-settings';
 import { LOCAL_API_ERROR } from '../../services/http-context';
 
-interface DeliveryRates {
-  base_delivery_fee: string;
-  base_delivery_km: string;
-  per_km_charge: string;
-}
-
 @Component({
   selector: 'app-delivery-settings',
   imports: [ReactiveFormsModule, FreeDeliverySettings],
@@ -25,7 +19,7 @@ export class DeliverySettings {
   readonly freeDeliveryEndpoint = `${environment.apiUrl}/promotions/admin/delivery-settings/`;
 
   readonly saving = signal(false);
-  readonly loaded = signal(false);
+  readonly availableFields = signal<readonly (typeof this.fields)[number][]>([]);
   readonly error = signal('');
   readonly saved = signal(false);
   readonly fields = [
@@ -39,36 +33,47 @@ export class DeliverySettings {
     per_km_charge: this.rateControl(9999.99),
   });
 
-  loadRates(settings: Record<string, unknown> | null): boolean {
-    const { base_delivery_fee, base_delivery_km, per_km_charge } = settings ?? {};
-    if (typeof base_delivery_fee === 'string' && typeof base_delivery_km === 'string' &&
-        typeof per_km_charge === 'string') {
-      this.setRates({ base_delivery_fee, base_delivery_km, per_km_charge });
-      this.loaded.set(true);
-      return true;
+  loadRates(settings: Record<string, unknown>): void {
+    const available = this.fields.filter(({ key, max }) => {
+      const value = settings[key];
+      const valid = (typeof value === 'number' || typeof value === 'string') &&
+        /^\d+(\.\d{1,2})?$/.test(String(value)) && Number(value) <= max;
+      this.form.controls[key].reset(valid ? Number(value) : null);
+      return valid || key === 'base_delivery_fee';
+    });
+    for (const { key } of this.fields) {
+      if (available.some(field => field.key === key)) {
+        this.form.controls[key].enable();
+      } else {
+        this.form.controls[key].disable();
+      }
     }
-    return false;
+    this.availableFields.set(available);
   }
 
   save(): void {
-    if (!this.loaded() || this.saving() || this.form.invalid || this.form.pristine) return;
+    if (!this.availableFields().length || this.saving() || this.form.invalid || this.form.pristine) return;
+
+    const changes: Record<string, string> = {};
+    for (const { key } of this.availableFields()) {
+      const { dirty, value } = this.form.controls[key];
+      if (dirty && value !== null) changes[key] = value.toFixed(2);
+    }
+    if (!Object.keys(changes).length) return;
 
     this.saving.set(true);
     this.error.set('');
     this.saved.set(false);
-    this.form.disable();
-    this.http.patch<Record<string, unknown>>(this.freeDeliveryEndpoint, this.form.getRawValue(), this.options)
+    for (const { key } of this.availableFields()) this.form.controls[key].disable();
+    this.http.patch(this.freeDeliveryEndpoint, changes, this.options)
       .pipe(finalize(() => {
-        this.form.enable();
+        for (const { key } of this.availableFields()) this.form.controls[key].enable();
         this.saving.set(false);
       }))
       .subscribe({
-        next: rates => {
-          if (this.loadRates(rates)) {
-            this.saved.set(true);
-          } else {
-            this.error.set('The server did not confirm the saved delivery rates.');
-          }
+        next: () => {
+          this.form.markAsPristine();
+          this.saved.set(true);
         },
         error: () => this.error.set('Could not save grocery delivery settings. Please try again.'),
       });
@@ -81,13 +86,5 @@ export class DeliverySettings {
       Validators.max(max),
       Validators.pattern(/^\d+(\.\d{1,2})?$/),
     ]);
-  }
-
-  private setRates(rates: DeliveryRates): void {
-    this.form.reset({
-      base_delivery_fee: Number(rates.base_delivery_fee),
-      base_delivery_km: Number(rates.base_delivery_km),
-      per_km_charge: Number(rates.per_km_charge),
-    });
   }
 }

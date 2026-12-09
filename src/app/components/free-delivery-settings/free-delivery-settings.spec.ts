@@ -79,6 +79,32 @@ describe('Free delivery settings', () => {
     disabled.flush({ free_delivery_threshold: null });
   });
 
+  it('patches the grocery base delivery fee as a two-decimal string', () => {
+    const fixture = TestBed.createComponent(DeliverySettings);
+    const url = `${environment.apiUrl}/promotions/admin/delivery-settings/`;
+    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url }).flush({
+      free_delivery_threshold: null,
+      base_delivery_fee: '25.00',
+    });
+    fixture.detectChanges();
+
+    const fee: HTMLInputElement = fixture.nativeElement.querySelector('#base_delivery_fee');
+    expect(fee.value).toBe('25');
+    fee.value = '35';
+    fee.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    fee.form!.querySelector('button')!.click();
+
+    const save = http.expectOne({ method: 'PATCH', url });
+    expect(save.request.headers.get('Authorization')).toBe('Bearer staff-access');
+    expect(save.request.body).toEqual({ base_delivery_fee: '35.00' });
+    save.flush({ base_delivery_fee: '35.00' });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.rates-card [role="status"]').textContent)
+      .toContain('Delivery settings saved.');
+  });
+
   it('loads each selected restaurant and patches only the selected restaurant', () => {
     const fixture = TestBed.createComponent(RestaurantDeliverySettings);
     const url = `${environment.apiUrl}/restaurants/admin/restaurants/`;

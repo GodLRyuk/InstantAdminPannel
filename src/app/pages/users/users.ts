@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { FormBuilder, Validators } from '@angular/forms';
 import { AdminUser, CreateUserPayload, UserRole } from '../../models/user.model';
 import { AuthService, MasterService } from '../../services/auth.service';
@@ -15,6 +17,8 @@ export class Users implements OnInit {
   private readonly masterService = inject(MasterService);
   private readonly authService = inject(AuthService);
   private readonly formBuilder = inject(FormBuilder);
+  private readonly destroyRef = inject(DestroyRef);
+  private customerCountRequest?: Subscription;
   readonly canDeleteUsers = this.authService.isStaff();
 
   readonly roles: { value: UserRole | ''; label: string }[] = [
@@ -36,6 +40,7 @@ export class Users implements OnInit {
     address: ['', Validators.required],
     role: ['RESTAURANT' as UserRole, Validators.required],
   });
+  readonly customerCount = signal<number | null>(null);
   readonly users = signal<AdminUser[]>([]);
   readonly selectedRole = signal<UserRole | ''>('');
   readonly loading = signal(false);
@@ -52,6 +57,7 @@ export class Users implements OnInit {
 
   ngOnInit(): void {
     this.loadUsers();
+    this.loadCustomerCount();
   }
 
   loadUsers(): void {
@@ -70,6 +76,18 @@ export class Users implements OnInit {
         this.loading.set(false);
       },
     });
+  }
+
+  private loadCustomerCount(): void {
+    this.customerCountRequest?.unsubscribe();
+    this.customerCountRequest = this.masterService.getUsers('CUSTOMER')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: response => this.customerCount.set(
+          Array.isArray(response) ? response.length : response.count ?? response.results.length
+        ),
+        error: () => this.customerCount.set(null),
+      });
   }
 
   toggleAddForm(): void {
@@ -103,6 +121,7 @@ export class Users implements OnInit {
         });
         this.creating.set(false);
         this.loadUsers();
+        if (payload.role === 'CUSTOMER') this.loadCustomerCount();
       },
       error: (error: unknown) => {
         console.error('Failed to create user', error);
@@ -158,6 +177,7 @@ export class Users implements OnInit {
     this.masterService.deleteUser(user.id).subscribe({
       next: () => {
         this.users.update((users) => users.filter((item) => item.id !== user.id));
+        if (user.role === 'CUSTOMER') this.loadCustomerCount();
         this.deletingUserId.set(null);
       },
       error: (error: unknown) => {
