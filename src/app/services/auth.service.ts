@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable, Subject } from 'rxjs';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { EMPTY, expand, Observable, reduce, Subject } from 'rxjs';
+import { LOCAL_API_ERROR } from './http-context';
 import { environment } from '../../environments/environment';
 import { BrandModel } from '../models/brand.model';
 import { UnitModel } from '../models/unit.model';
@@ -151,11 +152,32 @@ export class MasterService {
     return this.http.post<unknown>(`${this.apiUrl}/orders/store/create/`, data);
   }
 
-  getUsers(role?: UserRole): Observable<AdminUser[] | { results: AdminUser[]; count?: number }> {
-    const params = role ? new HttpParams().set('role', role) : new HttpParams();
-    return this.http.get<AdminUser[] | { results: AdminUser[]; count?: number }>(
+  getUsers(role?: UserRole, page?: number): Observable<AdminUser[] | { results: AdminUser[]; count?: number; next?: string | null }> {
+    let params = role ? new HttpParams().set('role', role) : new HttpParams();
+    if (page !== undefined) params = params.set('page', page);
+    return this.http.get<AdminUser[] | { results: AdminUser[]; count?: number; next?: string | null }>(
       `${this.apiUrl}/accounts/users/`,
       { params }
+    );
+  }
+
+  getDeliveryDrivers(): Observable<AdminUser[]> {
+    return this.getUsers('DELIVERY').pipe(
+      expand((response, index) => !Array.isArray(response) && response.next
+        ? this.getUsers('DELIVERY', index + 2)
+        : EMPTY),
+      reduce((drivers, response) => {
+        const users = Array.isArray(response) ? response : response.results;
+        return drivers.concat(users.filter(user => user.role === 'DELIVERY' && user.is_active !== false));
+      }, [] as AdminUser[]),
+    );
+  }
+
+  assignGroceryDriver(orderId: number, driverId: number): Observable<{ driver_id: number }> {
+    return this.http.post<{ driver_id: number }>(
+      `${this.apiUrl}/orders/${orderId}/assign-driver/`,
+      { driver_id: driverId },
+      { context: new HttpContext().set(LOCAL_API_ERROR, true) },
     );
   }
 

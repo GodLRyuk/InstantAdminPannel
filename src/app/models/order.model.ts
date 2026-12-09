@@ -31,6 +31,7 @@ export interface OrderModel {
   payment_status: string;
   order_status: string;
   order_channel?: string;
+  driver_id?: number | null;
   created_at: string;
   items: OrderItem[];
 }

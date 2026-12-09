@@ -25,6 +25,18 @@ describe('Products combo pricing', () => {
     component = new Products(service, changeDetector, new ApiErrorService());
   });
 
+  it('recovers saved generated barcodes without browser history and can show other saved barcodes', () => {
+    const generated = { ...component.getEmptyProduct(), id: 1, barcode: '2000000000008' };
+    const other = { ...generated, id: 2, barcode: '8901234567890' };
+    const invalidInternal = { ...generated, id: 3, barcode: '2000000000009' };
+    const noBarcode = { ...generated, id: 4, barcode: '' };
+    component.products = [generated, other, invalidInternal, noBarcode];
+
+    expect(component.barcodeProducts).toEqual([generated]);
+    component.showAllSavedBarcodes = true;
+    expect(component.barcodeProducts).toEqual([generated, other, invalidInternal]);
+  });
+
   it('creates a combo with a decimal string and previews the full offer', () => {
     component.openAddModal();
     expect(component.product.is_combo).toBe(false);

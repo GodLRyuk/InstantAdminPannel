@@ -314,6 +314,14 @@ export class RestaurantAdminService {
     return this.http.post<RestaurantOrder>(`${this.base}/partner/orders/${id}/status/`, body);
   }
 
+  assignDriver(orderId: number, driverId: number): Observable<unknown> {
+    return this.http.post(
+      `${this.base}/admin/orders/${orderId}/assign-driver/`,
+      { driver_id: driverId },
+      { context: new HttpContext().set(LOCAL_API_ERROR, true) },
+    );
+  }
+
   setOrderStatus(id: number, status: string, reason = ''): Observable<RestaurantOrder> {
     return this.http.post<RestaurantOrder>(`${this.base}/admin/orders/${id}/status/`, { status, reason });
   }

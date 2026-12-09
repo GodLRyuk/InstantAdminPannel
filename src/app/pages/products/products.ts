@@ -67,6 +67,7 @@ export class Products implements OnInit {
   generatingBarcode = false;
   barcodeGenerationError = '';
   barcodeLabelError = '';
+  showAllSavedBarcodes = false;
   private barcodeGenerationRequest = 0;
   private generatedDraftBarcode = '';
   private readonly generatedBarcodes = new Map<number, string>();
@@ -95,8 +96,8 @@ export class Products implements OnInit {
 
   loadProducts() {
     this.masterService.getAllProducts().subscribe({
-      next: (data: any) => {
-        this.products = data;
+      next: (data: ProductModel[] | { results: ProductModel[] }) => {
+        this.products = Array.isArray(data) ? data : data.results;
         for (const product of this.products) {
           if (this.generatedBarcodes.has(product.id)) continue;
           try {
@@ -428,7 +429,12 @@ export class Products implements OnInit {
 
   isSystemGeneratedBarcode(product: ProductModel): boolean {
     const barcode = product.barcode?.trim();
-    return !!barcode && this.generatedBarcodes.get(product.id) === barcode;
+    if (!barcode) return false;
+    if (this.generatedBarcodes.get(product.id) === barcode) return true;
+
+    // Recover codes produced by the Add Product generator from their saved EAN-13 value.
+    return /^20\d{11}$/.test(barcode) &&
+      this.eanCheckDigit(Array.from(barcode.slice(0, -1), Number)) === Number(barcode[12]);
   }
 
   private generatedBarcodeKey(id: number): string {
@@ -456,10 +462,14 @@ export class Products implements OnInit {
     do {
       crypto.getRandomValues(randomDigits);
       const digits = [2, 0, ...randomDigits.map(value => value % 10)];
-      const sum = digits.reduce((total, digit, index) => total + digit * (index % 2 ? 3 : 1), 0);
-      barcode = digits.join('') + ((10 - sum % 10) % 10);
+      barcode = digits.join('') + this.eanCheckDigit(digits);
     } while (existingBarcodes.has(barcode));
     return barcode;
+  }
+
+  private eanCheckDigit(digits: number[]): number {
+    const sum = digits.reduce((total, digit, index) => total + digit * (index % 2 ? 3 : 1), 0);
+    return (10 - sum % 10) % 10;
   }
 
   save(): void {
@@ -558,19 +568,23 @@ export class Products implements OnInit {
     });
   }
 
-  get generatedBarcodeProducts(): ProductModel[] {
-    return this.products.filter(product => this.isSystemGeneratedBarcode(product));
+  get barcodeProducts(): ProductModel[] {
+    return this.products.filter(product => this.showAllSavedBarcodes
+      ? !!product.barcode?.trim()
+      : this.isSystemGeneratedBarcode(product)
+    );
   }
 
   openGeneratedBarcodes(dialog: HTMLDialogElement): void {
     this.barcodeLabelError = '';
+    this.showAllSavedBarcodes = !this.products.some(product => this.isSystemGeneratedBarcode(product));
     dialog.showModal();
   }
 
   downloadAllBarcodesPdf(): void {
     this.barcodeLabelError = '';
     try {
-      downloadBarcodeList(this.generatedBarcodeProducts.map(product => ({
+      downloadBarcodeList(this.barcodeProducts.map(product => ({
         name: product.name,
         barcode: product.barcode?.trim() ?? '',
         bars: this.getBarcodeBars(product.barcode),
@@ -582,7 +596,7 @@ export class Products implements OnInit {
 
   downloadBarcodePdf(product: ProductModel): void {
     const barcode = product.barcode?.trim();
-    if (!barcode || !this.isSystemGeneratedBarcode(product)) return;
+    if (!barcode) return;
     const bars = this.getBarcodeBars(barcode);
     if (!bars.length) return;
 
