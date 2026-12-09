@@ -92,14 +92,18 @@
       <p class="barcode-generation-error" role="alert">{{ barcodeLabelError }}</p>
     }
     @if (barcodeDialog.open) {
-      @let generatedProducts = generatedBarcodeProducts;
-      @if (generatedProducts.length) {
+      <label class="saved-barcode-filter">
+        <input type="checkbox" [(ngModel)]="showAllSavedBarcodes" />
+        Show all saved barcodes
+      </label>
+      @let displayedProducts = barcodeProducts;
+      @if (displayedProducts.length) {
         <button type="button" class="barcode-generate-btn" (click)="downloadAllBarcodesPdf()">
           Download all as PDF
         </button>
       }
       <ul class="generated-barcode-list">
-        @for (product of generatedProducts; track product.id) {
+        @for (product of displayedProducts; track product.id) {
           @let bars = getBarcodeBars(product.barcode);
           <li>
             <div class="generated-barcode-image">
@@ -122,7 +126,7 @@
             }
           </li>
         } @empty {
-          <li class="generated-barcode-empty">No saved products with system-generated barcodes.</li>
+          <li class="generated-barcode-empty">{{ showAllSavedBarcodes ? 'No products have saved barcodes.' : 'No system-generated barcodes found.' }}</li>
         }
       </ul>
     }
