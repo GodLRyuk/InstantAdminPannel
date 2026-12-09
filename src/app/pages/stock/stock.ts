@@ -20,6 +20,7 @@ export class Stock implements OnInit {
   pagedStocks: StockModel[] = [];
 
   products: Pick<ProductModel, 'id' | 'name' | 'barcode' | 'image' | 'image_url'>[] = [];
+  productsById = new Map<number, (typeof this.products)[number]>();
   productSearchTerm = '';
   productDropdownOpen = false;
   showModal = false;
@@ -50,6 +51,7 @@ export class Stock implements OnInit {
     this.masterService.getAllProducts().subscribe({
       next: (data: ProductModel[] | { results: ProductModel[] }) => {
         this.products = Array.isArray(data) ? data : data.results;
+        this.productsById = new Map(this.products.map(product => [product.id, product]));
         this.cdf.detectChanges();
       },
       error: err => console.error('Error loading products', err)

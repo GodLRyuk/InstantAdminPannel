@@ -7,14 +7,16 @@
     <app-free-delivery-settings [endpoint]="freeDeliveryEndpoint" (settingsLoaded)="loadRates($event)" />
   </section>
 
-  @if (loaded()) {
+  @if (availableFields().length) {
     <div class="table-card settings-card rates-card">
       @if (error()) {
         <p role="alert" class="error">{{ error() }}</p>
       }
-      <p>The base fee applies up to the included distance. Any partial extra kilometer is rounded up.</p>
+      @if (form.controls.base_delivery_km.value !== null && form.controls.per_km_charge.value !== null) {
+        <p>The base fee applies up to the included distance. Any partial extra kilometer is rounded up.</p>
+      }
       <form [formGroup]="form" (ngSubmit)="save()">
-        @for (field of fields; track field.key) {
+        @for (field of availableFields(); track field.key) {
           <div class="field">
             <label [for]="field.key">{{ field.label }}</label>
             <input [id]="field.key" type="number" min="0" [max]="field.max" step="0.01"

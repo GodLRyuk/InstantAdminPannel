@@ -36,11 +36,12 @@
 
   <!-- TABLE -->
   <div class="table-card">
-    <table>
+    <table class="stock-table">
       <thead>
         <tr>
           <th>ID</th>
           <th>Product Name</th>
+          <th>Barcode</th>
           <th>Batch No</th>
           <th>Total Quantity</th>
           <th>Purchase Price</th>
@@ -52,7 +53,19 @@
       <tbody>
         <tr *ngFor="let stock of pagedStocks; let i = index">
           <td>{{ (currentPage - 1) * pageSize + i + 1 }}</td>
-          <td>{{ stock.product_name }}</td>
+          @let product = productsById.get(stock.product);
+          <td>
+            <div class="stock-product">
+              <span class="product-thumbnail" aria-hidden="true">
+                <i class="fa fa-cube"></i>
+                @if (product?.image_url || product?.image; as image) {
+                  <img #thumbnail [src]="image" alt="" loading="lazy" (error)="thumbnail.hidden = true" />
+                }
+              </span>
+              <span>{{ stock.product_name || product?.name }}</span>
+            </div>
+          </td>
+          <td class="stock-barcode">{{ product?.barcode || '—' }}</td>
           <td>{{ stock.batch_no }}</td>
           <td>{{ stock.quantity }}</td>
           <td>{{ stock.purchase_price }}</td>
@@ -64,7 +77,7 @@
           </td>
         </tr>
         <tr *ngIf="pagedStocks.length === 0">
-          <td colspan="7" style="text-align:center; padding: 20px;">No stock entries found</td>
+          <td colspan="8" style="text-align:center; padding: 20px;">No stock entries found</td>
         </tr>
       </tbody>
     </table>

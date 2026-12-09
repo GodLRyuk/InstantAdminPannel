@@ -155,6 +155,8 @@ select {
 
 table {
   width: 100%;
+  min-width: 720px;
+  table-layout: auto;
   border-collapse: collapse;
   text-align: left;
 }
@@ -163,6 +165,11 @@ th,
 td {
   padding: 0.8rem 1rem;
   border-bottom: 1px solid #e2e8f0;
+}
+
+td {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 th {

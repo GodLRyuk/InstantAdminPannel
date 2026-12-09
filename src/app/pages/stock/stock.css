@@ -1,3 +1,18 @@
+.stock-table {
+  min-width: 800px;
+}
+
+.stock-product {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stock-product,
+.stock-barcode {
+  overflow-wrap: anywhere;
+}
+
 .stock-tabs {
   display: flex;
   gap: 8px;

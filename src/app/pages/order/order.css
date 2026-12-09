@@ -1,3 +1,9 @@
+.delivery-details {
+  min-width: 12rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
 .badge.packed {
   background: #fff3cd;
   color: #856404;
