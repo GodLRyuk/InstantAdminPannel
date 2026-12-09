@@ -1,9 +1,11 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { firstValueFrom } from 'rxjs';
-import { AuthService } from '../services/auth.service';
+import { firstValueFrom, Subscription } from 'rxjs';
+import { AdminUser } from '../models/user.model';
+import { AuthService, MasterService } from '../services/auth.service';
 import { RestaurantAdminService } from './restaurant-admin.service';
 import {
   AdminRestaurant,
@@ -24,7 +26,7 @@ import {
 @Component({
   selector: 'app-restaurant-orders',
   imports: [FormsModule, RouterLink, DatePipe, DecimalPipe],
-  styles: [ADMIN_CSS],
+  styles: [ADMIN_CSS, '.assign-driver-action { margin-top: 4px; }'],
   template: `
     <div class="bar" style="justify-content: space-between">
       <div>
@@ -90,6 +92,9 @@ import {
       </div>
     }
 
+    @if (assignmentNotice()) {
+      <p role="status">{{ assignmentNotice() }}</p>
+    }
     @if (error()) {
       <div class="err">{{ error() }}</div>
     }
@@ -111,7 +116,15 @@ import {
         <tbody>
           @for (o of orders(); track o.id) {
             <tr class="click" (click)="toggle(o.id)">
-              <td><strong>{{ o.order_number }}</strong></td>
+              <td>
+                <strong>{{ o.order_number }}</strong>
+                @if (canAssignDriver(o)) {
+                  <div class="assign-driver-action">
+                    <button type="button" class="btn sm grey" [disabled]="busy()"
+                      (click)="$event.stopPropagation(); openDriverAssignment(o)">Assign driver</button>
+                  </div>
+                }
+              </td>
               <td>{{ o.restaurant.name }}</td>
               <td>{{ o.customer_name }}<br /><span class="muted">{{ o.customer_phone }}</span></td>
               <td>₹{{ o.total_amount | number: '1.0-2' }}</td>
@@ -175,6 +188,38 @@ import {
       </table>
     </div>
 
+    @if (assignmentOrder(); as order) {
+      <div class="shade">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="assign-driver-title"
+          (keydown.escape)="!busy() && assignmentOrder.set(null)">
+          <h3 id="assign-driver-title">Assign driver to {{ order.order_number }}</h3>
+          @if (assignmentError()) {
+            <p class="err" role="alert">{{ assignmentError() }}</p>
+          }
+          @if (loadingDrivers()) {
+            <p role="status">Loading drivers…</p>
+          } @else if (drivers().length) {
+            <label for="assigned-driver">Driver</label>
+            <select id="assigned-driver" [(ngModel)]="selectedDriverId" [disabled]="busy()">
+              <option [ngValue]="null">Select a driver</option>
+              @for (driver of drivers(); track driver.id) {
+                <option [ngValue]="driver.id">{{ driverName(driver) }} (#{{ driver.id }})</option>
+              }
+            </select>
+          } @else if (assignmentError()) {
+            <button type="button" class="btn grey" (click)="loadDrivers()">Retry</button>
+          } @else {
+            <p>No active drivers available.</p>
+          }
+          <div class="row-end">
+            <button type="button" class="btn grey" [disabled]="busy()" (click)="assignmentOrder.set(null)">Back</button>
+            <button type="button" class="btn" [disabled]="busy() || loadingDrivers() || selectedDriverId === null"
+              (click)="assignDriver()">{{ busy() ? 'Assigning…' : 'Assign driver' }}</button>
+          </div>
+        </div>
+      </div>
+    }
+
     @if (pending(); as p) {
       <div class="shade" (click)="pending.set(null)">
         <div class="modal" (click)="$event.stopPropagation()">
@@ -197,6 +242,7 @@ import {
 export class RestaurantOrdersComponent implements OnInit {
   private api = inject(RestaurantAdminService);
   private auth = inject(AuthService);
+  private usersApi = inject(MasterService);
   private destroyRef = inject(DestroyRef);
   isOwner = this.auth.isRestaurant();
 
@@ -218,6 +264,14 @@ export class RestaurantOrdersComponent implements OnInit {
   busy = signal(false);
   error = signal('');
   pending = signal<{ order: RestaurantOrder; status: string } | null>(null);
+
+  readonly assignmentOrder = signal<RestaurantOrder | null>(null);
+  readonly drivers = signal<AdminUser[]>([]);
+  readonly loadingDrivers = signal(false);
+  readonly assignmentError = signal('');
+  readonly assignmentNotice = signal('');
+  selectedDriverId: number | null = null;
+  private driverRequest?: Subscription;
 
   ngOnInit() {
     if (!this.isOwner) {
@@ -279,6 +333,60 @@ export class RestaurantOrdersComponent implements OnInit {
 
   canCancel(o: RestaurantOrder) {
     return !this.isOwner && !FINAL_STATUSES.includes(o.status);
+  }
+
+  canAssignDriver(order: RestaurantOrder): boolean {
+    return !this.isOwner && this.auth.isStaff() && !FINAL_STATUSES.includes(order.status);
+  }
+
+  openDriverAssignment(order: RestaurantOrder): void {
+    if (!this.canAssignDriver(order) || this.busy()) return;
+    this.assignmentNotice.set('');
+    this.assignmentOrder.set(order);
+    this.loadDrivers();
+  }
+
+  loadDrivers(): void {
+    this.driverRequest?.unsubscribe();
+    this.drivers.set([]);
+    this.selectedDriverId = null;
+    this.loadingDrivers.set(true);
+    this.assignmentError.set('');
+    this.driverRequest = this.usersApi.getDeliveryDrivers().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: drivers => {
+        this.drivers.set(drivers);
+        this.loadingDrivers.set(false);
+      },
+      error: error => {
+        this.assignmentError.set(errorText(error));
+        this.loadingDrivers.set(false);
+      },
+    });
+  }
+
+  driverName(driver: AdminUser): string {
+    return `${driver.first_name ?? ''} ${driver.last_name ?? ''}`.trim() || driver.username;
+  }
+
+  assignDriver(): void {
+    const order = this.assignmentOrder();
+    const driver = this.drivers().find(user => user.id === this.selectedDriverId);
+    if (!order || !this.canAssignDriver(order) || !driver || this.busy() || this.loadingDrivers()) return;
+
+    this.busy.set(true);
+    this.assignmentError.set('');
+    this.api.assignDriver(order.id, driver.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.busy.set(false);
+        this.assignmentOrder.set(null);
+        this.assignmentNotice.set(`Order ${order.order_number} assigned to ${this.driverName(driver)}.`);
+        this.load(true);
+      },
+      error: error => {
+        this.busy.set(false);
+        this.assignmentError.set(errorText(error));
+      },
+    });
   }
 
   label(status: string) {

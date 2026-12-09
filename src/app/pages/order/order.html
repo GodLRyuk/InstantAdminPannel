@@ -1,5 +1,11 @@
 <div class="wrap">
-  <h1 class="page-title">Orders</h1>
+  <div class="orders-heading">
+    <h1 class="page-title">Grocery orders</h1>
+    <a routerLink="/restaurants/orders">Restaurant orders</a>
+  </div>
+  @if (driverNotice) {
+    <p role="status">{{ driverNotice }}</p>
+  }
   <p class="packing-notice" role="status" [class.has-notice]="packingNotice">{{ packingNotice }}</p>
 
   <div class="order-notification" *ngIf="notificationVisible">
@@ -58,6 +64,11 @@
 
           <td class="order-actions-cell">
             <div class="order-actions">
+              @if (canAssignDriver(order)) {
+                <button class="btn assign-delivery" type="button" (click)="openDriverAssignment(order)">
+                  Assign delivery boy
+                </button>
+              }
               <button class="btn" type="button" (click)="viewOrderItems(order)">
                 View items
               </button>
@@ -180,3 +191,42 @@
     </footer>
   </section>
 </div>
+
+
+@if (driverOrder; as order) {
+  <div class="order-items-overlay" (click)="closeDriverAssignment()">
+    <section class="order-items-dialog" role="dialog" aria-modal="true" aria-labelledby="grocery-driver-title"
+      (click)="$event.stopPropagation()" (keydown.escape)="closeDriverAssignment()">
+      <header class="order-items-header">
+        <h2 id="grocery-driver-title">Assign delivery boy to order #{{ order.id }}</h2>
+        <button class="order-items-close" type="button" aria-label="Close"
+          [disabled]="assigningDriver" (click)="closeDriverAssignment()">×</button>
+      </header>
+      @if (driverError) {
+        <p class="packing-error" role="alert">{{ driverError }}</p>
+      }
+      @if (loadingDrivers) {
+        <p role="status">Loading drivers…</p>
+      } @else if (drivers.length) {
+        <form (ngSubmit)="assignDriver()">
+          <label for="grocery-driver">Delivery driver</label>
+          <select id="grocery-driver" class="form-select" name="driver" [(ngModel)]="driverId" [disabled]="assigningDriver">
+            <option [ngValue]="null">Select a driver</option>
+            @for (driver of drivers; track driver.id) {
+              <option [ngValue]="driver.id">{{ driverName(driver) }} (#{{ driver.id }})</option>
+            }
+          </select>
+          <footer class="packing-actions">
+            <button class="btn btn-confirm" type="submit" [disabled]="driverId === null || assigningDriver">
+              {{ assigningDriver ? 'Assigning…' : 'Confirm assignment' }}
+            </button>
+          </footer>
+        </form>
+      } @else if (driverError) {
+        <button class="btn" type="button" (click)="loadDrivers()">Retry</button>
+      } @else {
+        <p>No active delivery drivers found.</p>
+      }
+    </section>
+  </div>
+}

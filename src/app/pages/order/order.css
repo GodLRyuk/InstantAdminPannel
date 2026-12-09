@@ -1,3 +1,11 @@
+.orders-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
 .delivery-details {
   min-width: 12rem;
   white-space: pre-line;
@@ -32,6 +40,10 @@
   justify-content: center;
   padding: 6px 10px;
   white-space: nowrap;
+}
+
+.order-actions .assign-delivery {
+  white-space: normal;
 }
 
 .order-items-overlay {

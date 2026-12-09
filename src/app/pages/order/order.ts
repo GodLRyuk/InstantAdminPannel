@@ -1,7 +1,8 @@
 import { ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/core';
-import { interval, Subject, startWith, switchMap, takeUntil } from 'rxjs';
+import { interval, Subject, startWith, Subscription, switchMap, takeUntil } from 'rxjs';
 import { MasterService } from '../../services/auth.service';
 import { OrderItem, OrderModel } from '../../models/order.model';
+import { AdminUser } from '../../models/user.model';
 import { ProductModel } from '../../models/products.model';
 import { ApiErrorService } from '../../services/api-error.service';
 import { getVisiblePageNumbers } from '../../shared/pagination';
@@ -39,6 +40,15 @@ export class OrdersComponent implements OnInit, OnDestroy {
   scannedPieces = new Map<number, number>();
   packingCodes = new Map<number, string>();
   @ViewChild('packingCodeInput') private packingCodeInput?: ElementRef<HTMLInputElement>;
+
+  driverOrder: OrderModel | null = null;
+  drivers: AdminUser[] = [];
+  driverId: number | null = null;
+  loadingDrivers = false;
+  assigningDriver = false;
+  driverError = '';
+  driverNotice = '';
+  private driverRequest?: Subscription;
 
   notificationMessage = '';
   notificationVisible = false;
@@ -173,6 +183,72 @@ export class OrdersComponent implements OnInit, OnDestroy {
     if (this.packingOrder && this.loading) return;
     this.selectedOrder = null;
     this.packingOrder = null;
+  }
+
+  canAssignDriver(order: OrderModel): boolean {
+    return (!order.order_channel || order.order_channel === 'ONLINE') &&
+      order.order_status !== 'DELIVERED' && order.order_status !== 'CANCELLED';
+  }
+
+  openDriverAssignment(order: OrderModel): void {
+    if (!this.canAssignDriver(order) || this.assigningDriver) return;
+    this.driverOrder = order;
+    this.driverNotice = '';
+    this.loadDrivers();
+  }
+
+  loadDrivers(): void {
+    this.driverRequest?.unsubscribe();
+    this.drivers = [];
+    this.driverId = null;
+    this.driverError = '';
+    this.loadingDrivers = true;
+    this.driverRequest = this.masterService.getDeliveryDrivers().pipe(takeUntil(this.destroy$)).subscribe({
+      next: drivers => {
+        this.drivers = drivers;
+        this.driverId = drivers.find(driver => driver.id === this.driverOrder?.driver_id)?.id ?? null;
+        this.loadingDrivers = false;
+        this.cdf.markForCheck();
+      },
+      error: error => {
+        this.loadingDrivers = false;
+        this.driverError = this.apiErrorService.getMessage(error);
+        this.cdf.markForCheck();
+      },
+    });
+  }
+
+  driverName(driver: AdminUser): string {
+    return `${driver.first_name ?? ''} ${driver.last_name ?? ''}`.trim() || driver.username;
+  }
+
+  closeDriverAssignment(): void {
+    if (this.assigningDriver) return;
+    this.driverRequest?.unsubscribe();
+    this.driverOrder = null;
+  }
+
+  assignDriver(): void {
+    const order = this.driverOrder;
+    const driver = this.drivers.find(candidate => candidate.id === this.driverId);
+    if (!order || !driver || !this.canAssignDriver(order) || this.loadingDrivers || this.assigningDriver) return;
+
+    this.assigningDriver = true;
+    this.driverError = '';
+    this.masterService.assignGroceryDriver(order.id, driver.id).pipe(takeUntil(this.destroy$)).subscribe({
+      next: () => {
+        this.assigningDriver = false;
+        this.closeDriverAssignment();
+        this.driverNotice = `Order #${order.id} assigned to ${this.driverName(driver)}.`;
+        this.loadOrders();
+        this.cdf.markForCheck();
+      },
+      error: error => {
+        this.assigningDriver = false;
+        this.driverError = this.apiErrorService.getMessage(error);
+        this.cdf.markForCheck();
+      },
+    });
   }
 
   canStartPacking(order: OrderModel): boolean {
