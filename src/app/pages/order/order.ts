@@ -336,7 +336,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
   }
 
   deliveryDetails(order: OrderModel): { name: string; address: string } {
-    const address = order.delivery_address;
+    const address = order.address ?? order.delivery_address;
     if (!address || typeof address === 'string') {
       return { name: order.customer_name?.trim() || '', address: address?.trim() || '' };
     }
@@ -345,7 +345,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
       .find(value => typeof value === 'string' && value.trim());
     const parts = [
       address['house_number'] ?? address['house_no'] ?? address['flat_no'],
-      address['address_line'] ?? address['address_line1'] ?? address['address_line_1'] ?? address['address'],
+      address['full_address'] ?? address['address_line'] ?? address['address_line1'] ?? address['address_line_1'] ?? address['address'],
       address['address_line2'] ?? address['address_line_2'],
       address['street'],
       address['area'] ?? address['locality'],

@@ -25,6 +25,7 @@ export interface OrderModel {
   customer_name?: string;
   customer_phone?: string;
   delivery_address?: string | Record<string, unknown> | null;
+  address?: string | Record<string, unknown> | null;
   payment_method_label?: string;
   payment_method?: string;
   payment_mode?: string;
