@@ -20,8 +20,20 @@ jobs:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
         run: |
+          : "${SSH_KEY:?Configure the SERVER_SSH_KEY Actions secret}"
+          : "${SERVER_HOST:?Configure the SERVER_HOST Actions secret}"
+          : "${SERVER_USER:?Configure the SERVER_USER Actions secret}"
+
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H "$SERVER_HOST" >> ~/.ssh/known_hosts
-          ssh -i ~/.ssh/deploy_key -o ServerAliveInterval=30 "$SERVER_USER@$SERVER_HOST" /opt/instant/deploy.sh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key)
+          if ! ssh-keygen -y -P '' -f ~/.ssh/deploy_key > /dev/null; then
+            echo "::error::SERVER_SSH_KEY must contain a valid private key usable without a passphrase."
+            exit 1
+          fi
+
+          if ! ssh-keyscan -T 10 -H "$SERVER_HOST" >> ~/.ssh/known_hosts; then
+            echo "::error::Could not retrieve an SSH host key. Check SERVER_HOST and whether the runner can reach port 22."
+            exit 1
+          fi
+
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ServerAliveInterval=30 "$SERVER_USER@$SERVER_HOST" /opt/instant/deploy.sh
