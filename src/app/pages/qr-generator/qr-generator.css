@@ -1,0 +1,37 @@
+.qr-card {
+  max-width: 720px;
+  padding: 24px;
+}
+
+form {
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+}
+
+label {
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+}
+
+.qr-error {
+  margin: 0;
+  color: #a93636;
+}
+
+.qr-result {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.qr-result img {
+  display: block;
+  width: min(100%, 280px);
+  height: auto;
+  border: 1px solid #e2e8f0;
+}

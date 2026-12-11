@@ -189,7 +189,8 @@ export interface RestaurantOrder {
   offer_code: string;
   customer_name: string;
   customer_phone: string;
-  delivery_address: Record<string, unknown>;
+  delivery_address: Record<string, unknown> | string | null;
+  driver_id?: number | null;
   notes: string;
   rejection_reason: string;
   created_at: string;

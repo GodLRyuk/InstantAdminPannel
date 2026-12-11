@@ -1,0 +1,27 @@
+<div class="page-container">
+  <div class="page-header">
+    <h2>QR Generator</h2>
+  </div>
+
+  <section class="table-card qr-card">
+    <form (ngSubmit)="generate()">
+      <label for="play-store-link">Google Play Store link</label>
+      <input id="play-store-link" type="url" name="link" [(ngModel)]="link"
+        (ngModelChange)="clearResult()" [readOnly]="generating" required
+        placeholder="https://play.google.com/store/apps/details?id=…" />
+      @if (error) {
+        <p class="qr-error" role="alert">{{ error }}</p>
+      }
+      <button class="add-btn" type="submit" [disabled]="generating || !link.trim()">
+        {{ generating ? 'Generating…' : 'Generate QR code' }}
+      </button>
+    </form>
+
+    @if (png) {
+      <div class="qr-result">
+        <img [src]="png" alt="QR code for the Google Play Store link" />
+        <a class="btn btn-confirm" [href]="png" download="google-play-qr.png">Download PNG</a>
+      </div>
+    }
+  </section>
+</div>

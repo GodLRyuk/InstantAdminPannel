@@ -75,6 +75,11 @@ const routes: Routes = [
       { path: 'banner', component: BannerComponent },
       { path: 'advbanner', component: Advbanner },
       {
+        path: 'qr-generator',
+        loadComponent: () =>
+          import('./pages/qr-generator/qr-generator').then(module => module.QrGenerator),
+      },
+      {
         path: 'reports/sales',
         loadComponent: () =>
           import('./reports/sales-report/sales-report').then(module => module.SalesReport),

@@ -57,8 +57,8 @@ label.chk { display: flex; align-items: center; gap: 8px; font-size: 14px; }
 h2 { font-size: 16px; margin: 0 0 12px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .shade { position: fixed; inset: 0; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; z-index: 50; }
-.modal { background: #fff; border-radius: 12px; padding: 20px; width: min(440px, 92vw); }
-.modal h3 { margin: 0 0 10px; font-size: 17px; }
+.restaurant-dialog { background: #fff; border-radius: 12px; padding: 20px; width: min(440px, 92vw); }
+.restaurant-dialog h3 { margin: 0 0 10px; font-size: 17px; }
 .row-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .detail td { background: #fafbfc; }
 .imgs { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 10px; }
