@@ -5,6 +5,7 @@ import { OrderItem, OrderModel } from '../../models/order.model';
 import { AdminUser } from '../../models/user.model';
 import { ProductModel } from '../../models/products.model';
 import { ApiErrorService } from '../../services/api-error.service';
+import { driverName } from '../../shared/driver-assignment-dialog';
 import { getVisiblePageNumbers } from '../../shared/pagination';
 import {
   escapeReceiptText,
@@ -17,7 +18,7 @@ import {
   selector: 'app-order',
   standalone: false,
   templateUrl: './order.html',
-  styleUrls: ['./order.css']
+  styleUrls: ['../../shared/order-dialog.css', './order.css']
 })
 export class OrdersComponent implements OnInit, OnDestroy {
 
@@ -218,10 +219,6 @@ export class OrdersComponent implements OnInit, OnDestroy {
     });
   }
 
-  driverName(driver: AdminUser): string {
-    return `${driver.first_name ?? ''} ${driver.last_name ?? ''}`.trim() || driver.username;
-  }
-
   closeDriverAssignment(): void {
     if (this.assigningDriver) return;
     this.driverRequest?.unsubscribe();
@@ -239,7 +236,7 @@ export class OrdersComponent implements OnInit, OnDestroy {
       next: () => {
         this.assigningDriver = false;
         this.closeDriverAssignment();
-        this.driverNotice = `Order #${order.id} assigned to ${this.driverName(driver)}.`;
+        this.driverNotice = `Order #${order.id} assigned to ${driverName(driver)}.`;
         this.loadOrders();
         this.cdf.markForCheck();
       },

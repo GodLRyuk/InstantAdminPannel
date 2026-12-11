@@ -6,6 +6,7 @@ import { RouterLink } from '@angular/router';
 import { firstValueFrom, Subscription } from 'rxjs';
 import { AdminUser } from '../models/user.model';
 import { AuthService, MasterService } from '../services/auth.service';
+import { DriverAssignmentDialog, driverName } from '../shared/driver-assignment-dialog';
 import { RestaurantAdminService } from './restaurant-admin.service';
 import {
   AdminRestaurant,
@@ -25,7 +26,7 @@ import {
 
 @Component({
   selector: 'app-restaurant-orders',
-  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe],
+  imports: [FormsModule, RouterLink, DatePipe, DecimalPipe, DriverAssignmentDialog],
   styles: [ADMIN_CSS, '.assign-driver-action { margin-top: 4px; }'],
   template: `
     <div class="bar" style="justify-content: space-between">
@@ -172,7 +173,9 @@ import {
                     <div>
                       <strong>Deliver to</strong>
                       <div>{{ addressText(o) }}</div>
-                      <div class="muted">Restaurant phone: {{ o.restaurant.phone }}</div>
+                      @if (o.customer_phone) {
+                        <div class="muted">Customer phone: {{ o.customer_phone }}</div>
+                      }
                       @if (o.rejection_reason) {
                         <p class="muted">Reason: {{ o.rejection_reason }}</p>
                       }
@@ -189,40 +192,22 @@ import {
     </div>
 
     @if (assignmentOrder(); as order) {
-      <div class="shade">
-        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="assign-driver-title"
-          (keydown.escape)="!busy() && assignmentOrder.set(null)">
-          <h3 id="assign-driver-title">Assign driver to {{ order.order_number }}</h3>
-          @if (assignmentError()) {
-            <p class="err" role="alert">{{ assignmentError() }}</p>
-          }
-          @if (loadingDrivers()) {
-            <p role="status">Loading drivers…</p>
-          } @else if (drivers().length) {
-            <label for="assigned-driver">Driver</label>
-            <select id="assigned-driver" [(ngModel)]="selectedDriverId" [disabled]="busy()">
-              <option [ngValue]="null">Select a driver</option>
-              @for (driver of drivers(); track driver.id) {
-                <option [ngValue]="driver.id">{{ driverName(driver) }} (#{{ driver.id }})</option>
-              }
-            </select>
-          } @else if (assignmentError()) {
-            <button type="button" class="btn grey" (click)="loadDrivers()">Retry</button>
-          } @else {
-            <p>No active drivers available.</p>
-          }
-          <div class="row-end">
-            <button type="button" class="btn grey" [disabled]="busy()" (click)="assignmentOrder.set(null)">Back</button>
-            <button type="button" class="btn" [disabled]="busy() || loadingDrivers() || selectedDriverId === null"
-              (click)="assignDriver()">{{ busy() ? 'Assigning…' : 'Assign driver' }}</button>
-          </div>
-        </div>
-      </div>
+      <app-driver-assignment-dialog
+        [orderNumber]="order.order_number"
+        [drivers]="drivers()"
+        [(selectedDriverId)]="selectedDriverId"
+        [loading]="loadingDrivers()"
+        [assigning]="busy()"
+        [error]="assignmentError()"
+        (close)="closeDriverAssignment()"
+        (retry)="loadDrivers()"
+        (confirm)="assignDriver()"
+      />
     }
 
     @if (pending(); as p) {
       <div class="shade" (click)="pending.set(null)">
-        <div class="modal" (click)="$event.stopPropagation()">
+        <div class="restaurant-dialog" (click)="$event.stopPropagation()">
           <h3>{{ label(p.status) }} {{ p.order.order_number }}</h3>
           @if (p.order.payment_method === 'online' && p.order.payment_status === 'paid') {
             @if (!isOwner) {
@@ -336,7 +321,8 @@ export class RestaurantOrdersComponent implements OnInit {
   }
 
   canAssignDriver(order: RestaurantOrder): boolean {
-    return !this.isOwner && this.auth.isStaff() && !FINAL_STATUSES.includes(order.status);
+    return !this.isOwner && this.auth.isStaff() &&
+      order.driver_id == null && !FINAL_STATUSES.includes(order.status);
   }
 
   openDriverAssignment(order: RestaurantOrder): void {
@@ -364,22 +350,26 @@ export class RestaurantOrdersComponent implements OnInit {
     });
   }
 
-  driverName(driver: AdminUser): string {
-    return `${driver.first_name ?? ''} ${driver.last_name ?? ''}`.trim() || driver.username;
+  closeDriverAssignment(): void {
+    if (this.busy()) return;
+    this.driverRequest?.unsubscribe();
+    this.assignmentOrder.set(null);
   }
 
   assignDriver(): void {
-    const order = this.assignmentOrder();
+    const target = this.assignmentOrder();
+    const order = this.orders().find(row => row.id === target?.id);
     const driver = this.drivers().find(user => user.id === this.selectedDriverId);
     if (!order || !this.canAssignDriver(order) || !driver || this.busy() || this.loadingDrivers()) return;
 
     this.busy.set(true);
     this.assignmentError.set('');
     this.api.assignDriver(order.id, driver.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
+      next: ({ driver_id }) => {
+        this.orders.update(rows => rows.map(row => row.id === order.id ? { ...row, driver_id } : row));
         this.busy.set(false);
         this.assignmentOrder.set(null);
-        this.assignmentNotice.set(`Order ${order.order_number} assigned to ${this.driverName(driver)}.`);
+        this.assignmentNotice.set(`Order ${order.order_number} assigned to ${driverName(driver)}.`);
         this.load(true);
       },
       error: error => {
@@ -394,12 +384,27 @@ export class RestaurantOrdersComponent implements OnInit {
   }
 
   addressText(o: RestaurantOrder): string {
-    const a = o.delivery_address ?? {};
-    const skip = ['id', 'user', 'lat', 'lng', 'name', 'phone', 'is_default'];
-    const parts = Object.entries(a)
-      .filter(([k, v]) => !skip.includes(k) && v !== null && v !== '')
-      .map(([, v]) => String(v));
-    return parts.length ? parts.join(', ') : '-';
+    const address = o.delivery_address;
+    if (typeof address === 'string') return address.trim() || '-';
+    if (!address) return '-';
+
+    const fullAddress = address['full_address'];
+    if (typeof fullAddress === 'string' && fullAddress.trim()) return fullAddress.trim();
+
+    const parts = [
+      address['house_number'] ?? address['house_no'] ?? address['flat_no'],
+      address['address_line'] ?? address['address_line1'] ?? address['address'],
+      address['address_line2'],
+      address['street'],
+      address['area'] ?? address['locality'],
+      address['landmark'],
+      address['city'],
+      address['state'],
+      address['pincode'] ?? address['postal_code'],
+    ].filter(value => typeof value === 'string' || typeof value === 'number')
+      .map(value => String(value).trim())
+      .filter(Boolean);
+    return parts.join(', ') || '-';
   }
 
   printReceipt(order: RestaurantOrder) {

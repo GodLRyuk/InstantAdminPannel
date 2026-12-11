@@ -155,7 +155,7 @@ type Pending = { restaurant: AdminRestaurant; action: 'reject' | 'suspend' };
 
     @if (pending(); as p) {
       <div class="shade" (click)="pending.set(null)">
-        <div class="modal" (click)="$event.stopPropagation()">
+        <div class="restaurant-dialog" (click)="$event.stopPropagation()">
           <h3>{{ p.action === 'reject' ? 'Reject' : 'Suspend' }} {{ p.restaurant.name }}</h3>
           <p class="muted">
             {{ p.action === 'reject' ? 'The owner will see this reason.' : 'The restaurant disappears from the app until you approve it again.' }}

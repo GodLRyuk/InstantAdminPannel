@@ -18,6 +18,7 @@ import { Unit } from './pages/unit/unit';
 import { Category } from './pages/category/category';
 import { AuthInterceptor } from './interceptors/auth-interceptor';
 import { Subcategory } from './pages/subcategory/subcategory';
+import { DriverAssignmentDialog } from './shared/driver-assignment-dialog';
 import { OrdersComponent } from './pages/order/order';
 import { Products } from './pages/products/products';
 import { OrderModel } from './models/order.model';
@@ -53,7 +54,14 @@ import { Users } from './pages/users/users';
     StockAdjustmentComponent,
     Users,
   ],
-  imports: [BrowserModule, AppRoutingModule, FormsModule, ReactiveFormsModule, CommonModule],
+  imports: [
+    BrowserModule,
+    AppRoutingModule,
+    FormsModule,
+    ReactiveFormsModule,
+    CommonModule,
+    DriverAssignmentDialog,
+  ],
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideHttpClient(withInterceptorsFromDi()),
